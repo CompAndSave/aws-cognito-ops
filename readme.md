@@ -26,6 +26,19 @@ Cognito.poolData = {
 };
 ```
 
+## Authenticator app MFA
+
+`getTokenByAPI(username, password, rememberDevice)` still returns the access token, or
+`{ accessToken, refreshToken }` when `rememberDevice` is true. On `MFA_REQUIRED`, keep the
+non-enumerable `error.challenge` only for this sign-in. Pass its username and session to
+`Cognito.submitMfaCode({ ...error.challenge, code }, rememberDevice)` for the same return shapes.
+Other challenges reject with `UNSUPPORTED_CHALLENGE`. Never log the challenge, codes, secrets or tokens.
+
+After sign-in, use an access token with the `aws.cognito.signin.user.admin` scope for
+`hasMfa(accessToken)`, `changePasswordByToken(accessToken, oldPassword, newPassword)` and
+`globalSignOutByToken(accessToken)`. To enroll, show the secret from `startMfaSetup(accessToken)`
+to the user, then call `finishMfaSetup(accessToken, code)` to verify and enable the authenticator.
+
 **Examples:**
 ```
 // Get access / refresh token via API
