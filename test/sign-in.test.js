@@ -3,7 +3,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
-const { inspect, isDeepStrictEqual } = require('node:util');
+const { format, inspect, isDeepStrictEqual } = require('node:util');
 const { CognitoUser } = require('amazon-cognito-identity-js');
 const Cognito = require('..');
 
@@ -58,6 +58,8 @@ test('TOTP rejects with a private challenge using the post-SRP username', async 
     assert.ok(error instanceof Error);
     assert.equal(error.code, 'MFA_REQUIRED');
     assert.ok(isDeepStrictEqual(error.challenge, { username: 'canonical', session }));
+    const code = randomUUID();
+    assert.ok(isDeepStrictEqual({ ...error.challenge, code }, { username: 'canonical', session, code }));
     assert.equal(Object.getOwnPropertyDescriptor(error, 'challenge').enumerable, false);
     for (const output of [inspect(error), JSON.stringify(error)]) {
       assert.ok(!output.includes(session) && !output.includes('canonical'));
@@ -65,6 +67,21 @@ test('TOTP rejects with a private challenge using the post-SRP username', async 
     return true;
   });
 });
+
+for (const [name, render] of [
+  ['format %o', error => format('%o', error)],
+  ['inspect with showHidden', error => inspect(error, { showHidden: true })]
+]) {
+  test('TOTP challenge stays private under ' + name, async (t) => {
+    const session = randomUUID();
+    await assert.rejects(challenge(t, 'SOFTWARE_TOKEN_MFA', session), error => {
+      assert.equal(error.code, 'MFA_REQUIRED');
+      const output = render(error);
+      assert.ok(!output.includes(session) && !output.includes('canonical'));
+      return true;
+    });
+  });
+}
 
 for (const name of ['SMS_MFA', 'SELECT_MFA_TYPE', 'MFA_SETUP', 'NEW_PASSWORD_REQUIRED', 'CUSTOM_CHALLENGE']) {
   test(name + ' rejects by name without exposing challenge data', async (t) => {
